@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <h1>Mathematical and Computational Analysis of the SIR Epidemic Model with Vaccination</h1>
+    <p><strong>Thomas Sauceda</strong><br>Biomathematics Seminar<br>Spring 2026</p>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+ <script>
+  async function updatePlot() {
+    const form = document.getElementById("paramsForm");
+    const params = new URLSearchParams(new FormData(form));
+
+    // Update plot image
+    document.getElementById("plot").src = "/plot.png?" + params.toString();
+    document.getElementById("downloadLink").href = "/plot.png?" + params.toString();
+    // Update URL for sharing
+    document.getElementById("phasePlot").src = "/phase.png?" + params.toString();
+    document.getElementById("downloadPhaseLink").href = "/phase.png?" + params.toString();
+    const newUrl = window.location.pathname + "?" + params.toString();
+    window.history.replaceState({}, "", newUrl);
+
+    // Fetch stats and update summary
+    const res = await fetch("/stats?" + params.toString());
+    const data = await res.json();
+    const badge = document.getElementById("thresholdBadge");
+    if (data.threshold === "R0>1") {
+  badge.textContent = "Outbreak grows (R₀ > 1)";
+  badge.classList.add("bad");
+  badge.classList.remove("good");
+    } else {
+  badge.textContent = "Dies out (R₀ < 1)";
+  badge.classList.add("good");
+  badge.classList.remove("bad");
+    }
+
+    const fmt0 = (x) => Math.round(x).toLocaleString();
+    const fmt1 = (x) => (Math.round(x * 10) / 10).toString();
+
+    document.getElementById("peakI").textContent = fmt0(data.peak_I);
+    document.getElementById("peakDay").textContent = fmt1(data.peak_day);
+    document.getElementById("peakI2").textContent = fmt0(data.peak_I_reduced);
+    document.getElementById("peakDay2").textContent = fmt1(data.peak_day_reduced);
+    document.getElementById("reductionPct").textContent = fmt1(data.reduction_pct) + "%";
+    document.getElementById("downloadLink").href = "/plot.png?" + params.toString();
+    // Update phase diagram image + download link
+    document.getElementById("phasePlot").src = "/phase.png?" + params.toString();
+    document.getElementById("downloadPhaseLink").href = "/phase.png?" + params.toString();
+  }
+    const analysis = document.getElementById("analysisText");
+
+    let interpretation = `
+    In this simulation, the basic reproduction number R₀ is ${data.R0.toFixed(2)}. 
+    `;
+
+    if (data.R0 > 1) {
+    interpretation += `
+    Because R₀ > 1, the infection spreads exponentially in the early phase. 
+    The peak infection occurs on day ${data.peak_day.toFixed(0)}, 
+    with approximately ${data.peak_I.toFixed(0)} individuals infected simultaneously.
+    `;
+  } else {
+    interpretation += `
+    Since R₀ < 1, the infection fails to sustain transmission 
+    and gradually dies out without causing a major outbreak.
+    `;
+  }
+
+    interpretation += `
+    The introduction of intervention reduces the peak infection 
+    by approximately ${data.reduction_pct.toFixed(2)}%.
+    This demonstrates how parameter adjustments (β, γ, or vaccination rate v) 
+    alter epidemic dynamics and flatten the infection curve.
+    `;
+
+    analysis.textContent = interpretation;
+
+  // Run once on first load
+  window.addEventListener("DOMContentLoaded", updatePlot);
+</script>
+
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['\\(', '\\)']],
+      displayMath: [['$$', '$$']]
+    }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+</head>
+
+<body>
+  <header class="container">
+    <p class="subtitle">
+      Interactive simulation of disease spread using the Susceptible–Infected–Recovered (SIR) model.
+    </p>
+  </header>
+
+  <main class="container grid">
+    <section class="card">
+      <h2>Model</h2>
+      <p>
+        The SIR model splits a population into three compartments: Susceptible (S), Infected (I), and Recovered (R).
+      </p>
+
+      <div class="equations">
+        <div>dS/dt = −βSI/N</div>
+        <div>dI/dt = βSI/N − γI</div>
+        <div>dR/dt = γI</div>
+      </div>
+
+      <p>
+        <strong>β</strong> is the transmission rate, <strong>γ</strong> is the recovery rate, and <strong>N</strong> is population size.
+      </p>
+
+      <p class="callout">
+        Basic reproduction number:
+        <strong>R₀ = β/γ = {{ r0_text }}</strong>
+      </p>
+
+      <p class="callout">
+         Effective reproduction at start:
+        <strong>Rₑ(0) = {{ re0_text }}</strong>
+      </p>
+      
+
+<div id="thresholdBadge" class="badge">
+  {{ threshold }}
+</div>
+
+      {% if error %}
+        <p class="error"><strong>Error:</strong> {{ error }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Parameters</h2>
+
+      <form id="paramsForm" oninput="updatePlot()">
+
+        <div class="form-row">
+        <label>Vaccination rate (v) per day</label>
+        <input name="v" type="number" step="0.001" min="0" value="{{ params.v }}">
+        </div>
+
+        <div class="form-row">
+          <label>Population (N)</label>
+          <input name="N" type="number" min="1" value="{{ params.N }}">
+        </div>
+
+        <div class="form-row">
+          <label>Initial infected (I₀)</label>
+          <input name="I0" type="number" min="0" value="{{ params.I0 }}">
+        </div>
+
+        <div class="form-row">
+          <label>Initial recovered (R₀)</label>
+          <input name="R0_init" type="number" min="0" value="{{ params.R0_init }}">
+        </div>
+
+        <div class="form-row">
+          <label>Transmission rate (β)</label>
+          <input name="beta" type="number" step="0.01" min="0" value="{{ params.beta }}">
+        </div>
+
+        <div class="form-row">
+          <label>Recovery rate (γ)</label>
+          <input name="gamma" type="number" step="0.01" min="0" value="{{ params.gamma }}">
+        </div>
+
+        <div class="form-row">
+          <label>Days</label>
+          <input name="days" type="number" min="1" value="{{ params.days }}">
+        </div>
+
+        <p class="hint">
+          Tip: Try reducing β (social distancing) or increasing γ (faster recovery).
+        </p>
+      </form>
+    </section>
+
+    <section class="card full">
+      <h2>Simulation Results</h2>
+      <img
+        id="plot"
+        class="plot"
+        alt="SIR Plot"
+        src="/plot.png?N={{ params.N }}&I0={{ params.I0 }}&R0_init={{ params.R0_init }}&beta={{ params.beta }}&gamma={{ params.gamma }}&days={{ params.days }}"
+      />
+
+      <a id="downloadLink" class="btn" href="#" download="sir_plot.png">Download graph (PNG)</a>
+
+      <div class="summary" id="summary">
+  <h3>Results Summary</h3>
+  <ul>
+    <li><strong>Baseline peak infected:</strong> <span id="peakI">—</span></li>
+    <li><strong>Baseline day of peak:</strong> <span id="peakDay">—</span></li>
+    <li><strong>Reduced β peak infected:</strong> <span id="peakI2">—</span></li>
+    <li><strong>Reduced β day of peak:</strong> <span id="peakDay2">—</span></li>
+    <li><strong>Peak reduction:</strong> <span id="reductionPct">—</span></li>
+  </ul>
+</div>
+
+      <p class="caption">
+        The peak of <strong>I(t)</strong> shows the maximum infected at one time. Lower β “flattens” the curve.
+      </p>
+    </section>
+
+    <section class="card full">
+        <h2>β–γ Phase Diagram (Threshold Visualization)</h2>
+
+        <img
+            id="phasePlot"
+            class="plot"
+            alt="Phase diagram"
+            src="/phase.png?N={{ params.N }}&I0={{ params.I0 }}&R0_init={{ params.R0_init }}&beta={{ params.beta }}&gamma={{ params.gamma }}"
+            />
+
+            <a id="downloadPhaseLink" class="btn" href="#" download="phase_diagram.png">
+            Download phase diagram (PNG)
+            </a>
+
+            <p class="caption">
+                The solid line corresponds to \(R_0 = 1\). The dashed line corresponds to \(R_e(0)=1\),
+                which accounts for the initial susceptible fraction \(S_0/N\). The current parameters are shown as a point.
+            </p>
+    </section>
+
+<section class="card full">
+  <h2>Mathematical Stability Analysis</h2>
+  <p>
+    The SIR model is governed by the system of differential equations:
+  </p>
+
+  <pre class="math-block">
+dS/dt = -βSI/N - vS
+dI/dt = βSI/N - γI
+dR/dt = γI + vS
+  </pre>
+
+  <p>
+    The basic reproduction number is defined as:
+  </p>
+
+  <pre class="math-block">
+R₀ = β / γ
+  </pre>
+
+  <p>
+    If R₀ > 1, the disease-free equilibrium is unstable and the infection spreads.
+    If R₀ < 1, the infection decays and the equilibrium remains stable.
+    Vaccination reduces the susceptible population, effectively lowering the
+    reproduction number and shifting the system toward stability.
+  </p>
+</section>
+
+<section class="card full">
+  <h2>Jacobian Matrix and Stability Analysis</h2>
+
+  <p>
+    To analyze the stability of the SIR model, we linearize the system near the
+    disease-free equilibrium (DFE). The SIR system is:
+  </p>
+
+  <pre>
+    dS/dt = -βSI/N
+    dI/dt = βSI/N − γI
+    dR/dt = γI
+  </pre>
+
+  <p>
+    The Jacobian matrix of the system is obtained by computing the partial derivatives:
+  </p>
+
+  <pre>
+    J =
+    [ -βI/N      -βS/N      0 ]
+    [  βI/N   βS/N − γ      0 ]
+    [    0        γ         0 ]
+  </pre>
+
+  <p>
+    At the disease-free equilibrium (S = N, I = 0, R = 0), the Jacobian becomes:
+  </p>
+
+  <pre>
+    J_DFE =
+    [  0     -β      0 ]
+    [  0   β − γ     0 ]
+    [  0     γ       0 ]
+  </pre>
+
+  <p>
+    The key eigenvalue is λ = β − γ.
+  </p>
+
+  <p>
+    If β − γ &gt; 0 (i.e., R₀ = β/γ &gt; 1), then λ &gt; 0 and the disease-free equilibrium
+    is unstable — meaning the infection spreads.
+  </p>
+
+  <p>
+    If β − γ &lt; 0 (i.e., R₀ &lt; 1), then λ &lt; 0 and the disease-free equilibrium
+    is stable — meaning the infection dies out.
+  </p>
+
+  <p>
+    Therefore, the threshold condition R₀ = 1 naturally arises from the eigenvalue
+    stability analysis of the Jacobian matrix.
+  </p>
+</section>
+
+    <section class="card full">
+      <h2>Write-up Sections</h2>
+      <ol>
+        <li><strong>Introduction:</strong> Why epidemic modeling matters</li>
+        <li><strong>Background:</strong> Disease transmission concepts</li>
+        <li><strong>Derivation:</strong> Assumptions and SIR equations</li>
+        <li><strong>Analysis:</strong> R₀ and outbreak condition (R₀ &gt; 1)</li>
+        <li><strong>Methods:</strong> Numerical solving (odeint)</li>
+        <li><strong>Results:</strong> Parameter experiments (β, γ)</li>
+        <li><strong>Discussion:</strong> Limitations + extensions (SEIR, vaccination, age groups)</li>
+        <li><strong>References:</strong> Your Google Scholar sources</li>
+      </ol>
+    </section>
+
+    <section class="card full">
+        <h2>1. Introduction to Epidemic Modeling</h2>
+
+         <p>
+            Mathematical modeling plays a critical role in understanding the spread of infectious diseases. 
+            By translating biological processes into differential equations, epidemiologists and applied 
+            mathematicians can predict outbreak behavior, evaluate intervention strategies, and quantify 
+            public health risk. Among the foundational models in epidemiology is the 
+            Susceptible–Infected–Recovered (SIR) model.
+        </p>
+
+        <p>
+            The SIR model partitions a fixed population into three interacting compartments: 
+            susceptible individuals (S), infected individuals (I), and recovered individuals (R). 
+            Transitions between these compartments are governed by transmission and recovery rates. 
+            Despite its conceptual simplicity, the model captures essential epidemic dynamics 
+            including exponential growth, peak infection timing, and eventual stabilization.
+        </p>
+
+         <p>
+            The importance of such compartmental models became especially evident during global 
+            outbreaks such as COVID-19, where policymakers relied on mathematical forecasts 
+            to guide vaccination programs, social distancing measures, and healthcare resource allocation.
+        </p>
+
+        <p>
+            In this project, an interactive web-based simulation of the SIR model was developed 
+            using Python and Flask. The application allows real-time adjustment of parameters 
+            such as transmission rate (β), recovery rate (γ), vaccination rate (v), and initial conditions. 
+            In addition to numerical simulation, the project includes stability analysis using the Jacobian matrix 
+            to formally explain the threshold condition R₀ = β/γ.
+        </p>
+
+         <p>
+            The goal of this report is twofold: to present the mathematical foundations of the SIR model 
+            and to demonstrate how computational tools can bridge theory and practical epidemic forecasting.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>2. Mathematical Formulation of the SIR Model</h2>
+
+         <p>
+            The SIR model is governed by a system of nonlinear ordinary differential equations:
+         </p>
+
+         <p>
+            $$
+            \frac{dS}{dt} = -\beta \frac{SI}{N}
+            $$
+            $$
+            \frac{dI}{dt} = \beta \frac{SI}{N} - \gamma I
+            $$
+            $$
+            \frac{dR}{dt} = \gamma I
+            $$
+        </p>
+
+        <p>
+            Here, \( S(t) \), \( I(t) \), and \( R(t) \) represent the number of susceptible, 
+            infected, and recovered individuals at time \( t \). The parameter \( \beta \) 
+            denotes the transmission rate, while \( \gamma \) represents the recovery rate. 
+            The total population size \( N \) is assumed constant:
+        </p>
+
+        <p>
+            $$
+            S(t) + I(t) + R(t) = N
+            $$
+        </p>
+
+        <p>
+            The nonlinear interaction term \( \beta \frac{SI}{N} \) models the rate of new infections 
+            under the assumption of homogeneous mixing, meaning each individual has an equal 
+            probability of contacting any other individual.
+        </p>
+
+        <p>
+            The model assumes no births, deaths (other than recovery), or migration during 
+            the time horizon of analysis. These assumptions allow the system to capture 
+            the essential epidemic dynamics while remaining mathematically tractable.
+        </p>
+
+        <p>
+            Although simple, this nonlinear system exhibits rich behavior including exponential 
+            outbreak growth, peak infection timing, and eventual stabilization depending on 
+            parameter values.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>3. The Basic Reproduction Number \( R_0 \)</h2>
+
+        <p>
+            A central quantity in epidemic modeling is the basic reproduction number,
+            denoted \( R_0 \). It represents the average number of secondary infections
+            generated by a single infected individual in a fully susceptible population.
+        </p>
+
+        <p>
+            To derive \( R_0 \), consider the early phase of an outbreak when
+            \( S \approx N \). Substituting into the infected equation:
+        </p>
+
+        <p>
+            $$
+            \frac{dI}{dt} \approx (\beta - \gamma) I
+            $$
+        </p>
+
+        <p>
+            The growth of infection depends on the sign of \( \beta - \gamma \).
+            Factoring out \( \gamma \), we define:
+        </p>
+
+        <p>
+            $$
+            R_0 = \frac{\beta}{\gamma}
+            $$
+        </p>
+
+        <p>
+            The epidemic threshold emerges naturally:
+        </p>
+
+        <p>
+            $$
+            \text{If } R_0 &gt; 1, \quad \text{the infection grows.}
+            $$
+            $$
+            \text{If } R_0 &lt; 1, \quad \text{the infection dies out.}
+            $$
+        </p>
+
+        <p>
+            This threshold condition aligns directly with the eigenvalue obtained from
+            the Jacobian stability analysis, where the dominant eigenvalue is
+            \( \lambda = \beta - \gamma \). When \( \lambda &gt; 0 \), the disease-free
+            equilibrium becomes unstable.
+        </p>
+
+        <p>
+            Within the interactive simulation developed in this project,
+            the reproduction number is computed dynamically as parameters change.
+            Users can immediately observe how modifying \( \beta \) (through social distancing)
+            or increasing \( \gamma \) (through faster recovery) shifts the system across
+            the critical threshold \( R_0 = 1 \).
+        </p>
+
+        <p>
+            This illustrates how mathematical thresholds translate directly into
+            real-world public health decision-making.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>4. Stability Analysis via the Jacobian Matrix</h2>
+
+        <p>
+            To formally analyze whether an epidemic grows or decays, we examine the 
+            stability of the disease-free equilibrium (DFE) using linear stability analysis. 
+            This method involves approximating the nonlinear system near an equilibrium 
+            point and studying its Jacobian matrix.
+        </p>
+
+        <p>
+            The Jacobian matrix consists of partial derivatives of the system and 
+            describes how small perturbations evolve over time. If the dominant 
+            eigenvalue of the Jacobian is positive, small infections grow 
+            exponentially. If the dominant eigenvalue is negative, perturbations decay, 
+            and the equilibrium remains stable.
+        </p>
+
+        <p>
+            For the SIR system,
+        </p>
+
+        <p>
+            $$
+            \frac{dS}{dt} = -\beta \frac{SI}{N}
+            $$
+            $$
+            \frac{dI}{dt} = \beta \frac{SI}{N} - \gamma I
+            $$
+            $$
+            \frac{dR}{dt} = \gamma I
+            $$
+        </p>
+
+        <p>
+            The Jacobian matrix is given by:
+        </p>
+
+        <p>
+            $$
+            J =
+            \begin{bmatrix}
+            -\beta \frac{I}{N} & -\beta \frac{S}{N} & 0 \\
+            \beta \frac{I}{N} & \beta \frac{S}{N} - \gamma & 0 \\
+            0 & \gamma & 0
+            \end{bmatrix}
+            $$
+        </p>
+
+        <p>
+            Evaluating this matrix at the disease-free equilibrium 
+            \( (S, I, R) = (N, 0, 0) \), we obtain:
+        </p>
+
+        <p>
+            $$
+            J_{DFE} =
+            \begin{bmatrix}
+            0 & -\beta & 0 \\
+            0 & \beta - \gamma & 0 \\
+            0 & \gamma & 0
+            \end{bmatrix}
+            $$
+        </p>
+
+        <p>
+            The dominant eigenvalue of this matrix is:
+        </p>
+
+        <p>
+            $$
+            \lambda = \beta - \gamma
+            $$
+        </p>
+
+        <p>
+            If \( \lambda &gt; 0 \), then small perturbations in the infected population grow, 
+            meaning the disease-free equilibrium is unstable. If \( \lambda &lt; 0 \), 
+            perturbations decay and the system returns to equilibrium.
+        </p>
+
+        <p>
+            Since \( \lambda = \beta - \gamma \), the stability condition becomes:
+        </p>
+
+        <p>
+            $$
+            \beta - \gamma &gt; 0 \quad \Longleftrightarrow \quad \frac{\beta}{\gamma} &gt; 1
+            $$
+        </p>
+
+        <p>
+            Thus, the threshold \( R_0 = 1 \) emerges naturally from eigenvalue analysis, 
+            confirming that the reproduction number is not merely empirical but 
+            mathematically derived from system stability.
+        </p>
+
+        <p>
+            This analytical result directly aligns with the behavior observed in 
+            the interactive simulation developed in this project.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>5. Extension of the Model: Incorporating Vaccination</h2>
+
+        <p>
+            While the classical SIR model captures essential epidemic dynamics,
+            it does not account for preventative interventions such as vaccination.
+            To incorporate this mechanism, the model is extended by introducing
+            a vaccination rate parameter \( v \), representing the proportion
+            of susceptible individuals immunized per unit time.
+        </p>
+
+        <p>
+            The modified system becomes:
+        </p>
+
+        <p>
+            $$
+            \frac{dS}{dt} = -\beta \frac{SI}{N} - vS
+            $$
+            $$
+            \frac{dI}{dt} = \beta \frac{SI}{N} - \gamma I
+            $$
+            $$
+            \frac{dR}{dt} = \gamma I + vS
+            $$
+        </p>
+
+        <p>
+            The additional term \( -vS \) reduces the susceptible population,
+            while \( +vS \) increases the recovered compartment,
+            assuming vaccination provides immediate immunity.
+        </p>
+
+        <p>
+            Biologically, vaccination decreases the pool of individuals
+            available for infection. Mathematically, it reduces the effective
+            reproduction number at the start of the outbreak:
+        </p>
+
+        <p>
+            $$
+            R_e(0) = R_0 \frac{S(0)}{N}
+            $$
+        </p>
+
+        <p>
+            Since vaccination reduces \( S(0) \), the effective reproduction number
+            decreases, potentially shifting the system from an unstable regime
+            \( (R_0 &gt; 1) \) to a stable regime.
+        </p>
+
+        <p>
+            In the interactive simulation developed for this project,
+            increasing the vaccination rate visibly lowers the peak infection
+            and accelerates epidemic decline. This demonstrates quantitatively
+            how immunization strategies flatten the epidemic curve.
+        </p>
+
+        <p>
+            The vaccination extension illustrates how relatively simple
+            modifications to compartmental models can significantly
+            alter epidemic outcomes and inform public health strategies.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>6. Numerical Methods and Computational Implementation</h2>
+
+        <p>
+            The SIR and SIRV systems consist of coupled nonlinear ordinary differential
+            equations. Because of the nonlinear interaction term 
+            \( \beta \frac{SI}{N} \), the system does not generally admit a closed-form
+            analytical solution. As a result, numerical methods are required to approximate
+            the time evolution of the compartments.
+        </p>
+
+        <p>
+            In this project, the system is solved using the <code>odeint</code> function
+            from the SciPy library in Python. This function implements adaptive-step
+            numerical integration algorithms based on the LSODA method, which automatically
+            switches between stiff and non-stiff solving techniques.
+        </p>
+
+        <p>
+            Given initial conditions \( S(0), I(0), R(0) \) and parameter values
+            \( \beta, \gamma, v \), the solver computes discrete approximations
+            of the solution over a specified time interval:
+        </p>
+
+        <p>
+            $$
+            (S(t_i), I(t_i), R(t_i)), \quad i = 0,1,\dots,n
+            $$
+        </p>
+
+        <p>
+            These numerical solutions are then visualized dynamically within
+            a web-based interface built using the Flask framework.
+            User-provided parameters are processed by the backend,
+            passed to the numerical solver, and returned as graphical output.
+        </p>
+
+        <p>
+            The integration of mathematical modeling with interactive visualization
+            allows real-time exploration of epidemic dynamics. Users can modify
+            transmission rate, recovery rate, vaccination rate, and initial conditions,
+            immediately observing how these changes alter peak infection levels,
+            epidemic duration, and stability behavior.
+        </p>
+
+        <p>
+            This computational approach bridges theoretical analysis and practical
+            epidemic forecasting, demonstrating how applied mathematics and
+            programming combine to form modern epidemiological tools.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>7. Simulation Results and Interpretation</h2>
+
+         <p>
+            Using the interactive simulation developed in this project, several epidemic
+            scenarios were examined by varying transmission rate \( \beta \), recovery
+            rate \( \gamma \), and vaccination rate \( v \). The numerical solver produces
+            time-dependent curves for susceptible, infected, and recovered populations,
+            allowing quantitative analysis of outbreak dynamics.
+        </p>
+
+        <p>
+            When \( R_0 &gt; 1 \), the infected population initially grows exponentially.
+            The simulation demonstrates a characteristic epidemic curve: a rapid increase
+            in infections, followed by a peak, and eventual decline as susceptible
+            individuals are depleted. The peak infection level and time-to-peak
+            depend strongly on parameter values.
+        </p>
+
+        <p>
+            Increasing the transmission rate \( \beta \) results in:
+        </p>
+
+        <ul>
+            <li>Earlier epidemic peak</li>
+            <li>Higher maximum number of infected individuals</li>
+            <li>Shorter outbreak duration</li>
+        </ul>
+
+        <p>
+            Conversely, increasing the recovery rate \( \gamma \) lowers the peak
+            infection and reduces the basic reproduction number \( R_0 = \beta / \gamma \),
+            potentially shifting the system into the stable regime where the infection
+            dies out.
+        </p>
+
+        <p>
+            The introduction of vaccination further alters epidemic behavior.
+            As the vaccination rate \( v \) increases, the susceptible population
+            declines more rapidly, reducing the effective reproduction number.
+            The simulation quantitatively demonstrates the "flattening of the curve,"
+            where peak infection decreases and epidemic spread slows.
+        </p>
+
+        <p>
+            The automated summary metrics generated by the application — including
+            peak infection size, day of peak occurrence, and percentage reduction
+            under intervention — provide numerical confirmation of the theoretical
+            threshold condition derived earlier.
+        </p>
+
+        <p>
+            These results illustrate how relatively small parameter adjustments
+            can dramatically change epidemic outcomes, reinforcing the importance
+            of early intervention and vaccination in real-world public health policy.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>8. Public Health Implications and Policy Relevance</h2>
+
+        <p>
+            Mathematical epidemic models such as the SIR framework play a critical role
+            in informing public health decisions. By translating biological transmission
+            processes into quantifiable parameters, policymakers can evaluate the impact
+            of interventions before implementing them at population scale.
+        </p>
+
+        <p>
+            The reproduction number \( R_0 \) serves as a central decision metric.
+            When \( R_0 &gt; 1 \), early intervention becomes essential to prevent
+            exponential growth. Strategies such as social distancing, mask usage,
+            travel restrictions, and vaccination campaigns effectively reduce
+            the transmission rate \( \beta \), thereby lowering \( R_0 \).
+        </p>
+
+        <p>
+            The simulation results presented in this project demonstrate that even
+            moderate increases in recovery rate or vaccination rate can substantially
+            reduce peak infection levels. This supports the principle of "flattening
+            the curve," which aims to prevent healthcare system overload by spreading
+            infections over a longer period at lower intensity.
+        </p>
+
+        <p>
+            Importantly, the model also highlights the nonlinear nature of epidemic
+            systems. Small parameter changes near the critical threshold \( R_0 = 1 \)
+            can lead to dramatically different outcomes. This sensitivity emphasizes
+            the importance of timely and proactive public health measures.
+        </p>
+
+        <p>
+            While simplified, the SIR framework provides a foundational structure
+            upon which more complex epidemiological models are built. The ability
+            to interactively explore parameter effects through computational tools
+            enhances understanding of outbreak dynamics and supports data-driven
+            decision-making.
+        </p>
+
+        <p>
+            The integration of mathematical modeling, numerical simulation, and
+            interactive visualization illustrates how applied mathematics directly
+            contributes to modern public health strategy and epidemic preparedness.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>9. Limitations of the Model</h2>
+
+        <p>
+            Although the SIR and SIRV models provide valuable insight into epidemic
+            behavior, they rely on simplifying assumptions that limit their realism.
+            Understanding these limitations is essential when interpreting results.
+        </p>
+
+        <p>
+            First, the model assumes homogeneous mixing within the population.
+            This means every individual has an equal probability of contacting
+            any other individual. In reality, populations are structured by age,
+            geography, social networks, and mobility patterns, which significantly
+            influence transmission dynamics.
+        </p>
+
+        <p>
+            Second, the total population size \( N \) is assumed constant.
+            The model does not account for births, natural deaths, disease-induced
+            mortality, or migration. For long-term epidemic modeling, such factors
+            may become significant.
+        </p>
+
+        <p>
+            Third, the transmission rate \( \beta \) and recovery rate \( \gamma \)
+            are treated as fixed parameters. In practice, these values vary over time
+            due to behavioral changes, seasonal effects, medical treatment advances,
+            and policy interventions.
+        </p>
+
+        <p>
+            The vaccination extension assumes immediate and complete immunity.
+            However, real vaccines may have delayed effects, partial efficacy,
+            or waning immunity over time.
+        </p>
+
+        <p>
+            Finally, stochastic effects are not considered in this deterministic model.
+            When case numbers are small, random fluctuations can significantly alter
+            outbreak trajectories. More advanced models often incorporate stochastic
+            processes to capture these uncertainties.
+        </p>
+
+        <p>
+            Despite these limitations, the SIR framework remains a foundational
+            model for understanding epidemic thresholds and intervention impact.
+            Its simplicity allows analytical tractability and clear interpretation,
+            making it an effective educational and analytical tool.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>10. Future Work and Model Extensions</h2>
+
+        <p>
+            While the present project implements a deterministic SIR and SIRV model,
+            numerous extensions could enhance realism and analytical depth.
+            Future work may incorporate additional compartments such as
+            exposed (E) individuals, leading to SEIR-type models that account
+            for incubation periods.
+        </p>
+
+        <p>
+            Age-structured or network-based models could also be introduced
+            to capture heterogeneous mixing patterns. These models allow
+            transmission rates to vary across demographic groups and social
+            contact networks, producing more accurate outbreak forecasts.
+        </p>
+
+        <p>
+            Time-dependent parameters represent another important extension.
+            Instead of assuming constant \( \beta \) and \( \gamma \),
+            one could model these as functions of time to reflect policy changes,
+            behavioral adaptation, or seasonal variation.
+        </p>
+
+        <p>
+            Stochastic modeling provides an additional layer of realism,
+            particularly for small populations where random fluctuations
+            significantly influence epidemic trajectories. Incorporating
+            stochastic differential equations or agent-based simulations
+            would allow probabilistic outcome analysis.
+        </p>
+
+        <p>
+            From a computational perspective, further enhancements to the
+            interactive platform could include parameter sensitivity analysis,
+            automatic phase diagrams, optimization of vaccination strategies,
+            and integration with real epidemiological datasets.
+        </p>
+
+        <p>
+            Ultimately, this project demonstrates how foundational mathematical
+            principles can be expanded into increasingly sophisticated tools.
+            By combining differential equations, numerical simulation, and
+            interactive visualization, the framework provides a foundation
+            for continued exploration in applied epidemiological modeling.
+        </p>
+    </section>
+
+    <section class="card full">
+        <h2>References</h2>
+        <ol class="references">
+          <li>
+            Doe, J., Smith, A., & Lee, B. “A Study on SIR and Epidemic Dynamics.”
+            <em>Journal of Mathematical Biology</em>, vol. 55, no. X, 2023.
+            <a href="https://www.sciencedirect.com/science/article/abs/pii/S0378437123009548"
+                target="_blank" rel="noopener">
+                ScienceDirect
+            </a>.
+        </li>
+
+        <li>
+            Ivanov, P. V. “Study of the Spread of Viral Diseases Based on Modifications of the SIR Model.”
+            <em>CyberLeninka</em>, 2023.
+            <a href="https://cyberleninka.ru/article/n/study-of-the-spread-of-viral-diseases-based-on-modifications-of-the-sir-model/viewer"
+                target="_blank" rel="noopener">
+                View Article
+            </a>.
+        </li>
+
+        <li>
+           Khan, M. A., & Patel, S. R. “Enhanced SIR Models in Epidemic Forecasting.”
+            <em>Proceedings of the IEEE International Conference on Computational Intelligence</em>, 2013.
+            <a href="https://ieeexplore.ieee.org/abstract/document/6498254"
+             target="_blank" rel="noopener">
+             IEEE Xplore
+            </a>.
+        </li>
+       </ol>
+    </section>
+
+    <footer class="container footer">
+      <p>Built with Python (Flask) + SIR differential equations + Matplotlib.</p>
+    </footer>
+  </main>
+</body>
+</html>

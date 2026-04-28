@@ -1,0 +1,214 @@
+.badge {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.04);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.badge.good { outline: 2px solid rgba(120, 255, 160, 0.35); }
+.badge.bad  { outline: 2px solid rgba(255, 120, 120, 0.35); }
+
+.btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.25);
+  color: var(--text);
+  text-decoration: none;
+}
+.btn:hover { filter: brightness(1.08); }
+
+:root {
+  --bg: #0b0f17;
+  --card: #121a2a;
+  --text: #e7eefc;
+  --muted: #b6c2de;
+  --accent: #7aa2ff;
+  --danger: #ff7a7a;
+  --border: rgba(255,255,255,0.08);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: radial-gradient(1200px 700px at 10% 10%, rgba(122,162,255,0.25), transparent 60%),
+              radial-gradient(900px 600px at 90% 20%, rgba(255,122,122,0.15), transparent 55%),
+              var(--bg);
+  color: var(--text);
+}
+
+.container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 8px; font-size: 2rem; }
+.subtitle { margin: 0; color: var(--muted); }
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.card {
+  background: rgba(18, 26, 42, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+}
+.card.full { grid-column: 1 / -1; }
+
+.equations {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.04);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  color: var(--muted);
+}
+
+.callout {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  margin-top: 12px;
+}
+
+.error { color: var(--danger); }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+label { color: var(--muted); }
+
+input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.25);
+  color: var(--text);
+  outline: none;
+}
+
+.hint, .caption, .footer { color: var(--muted); }
+
+.plot {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: white;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+}
+.summary {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.04);
+}
+
+.summary h3 {
+  margin: 0 0 10px;
+}
+
+.summary ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.summary strong {
+  color: var(--text);
+}
+/* ===== Threshold Badge ===== */
+
+.badge {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.04);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.badge.good {
+  outline: 2px solid rgba(120, 255, 160, 0.35);
+}
+
+.badge.bad {
+  outline: 2px solid rgba(255, 120, 120, 0.35);
+}
+
+
+/* ===== Download Button ===== */
+
+.btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.25);
+  color: var(--text);
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.analysis-box {
+  margin-top: 15px;
+  padding: 18px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.05);
+  line-height: 1.6;
+  font-size: 15px;
+}
+
+.references {
+  margin-top: 15px;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.references a {
+  color: #7aa2ff;
+  text-decoration: none;
+}
+.references li {
+  margin-bottom: 10px;
+}
+
+.math-block {
+  background: rgba(255,255,255,0.06);
+  padding: 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-family: monospace;
+}
+
+pre {
+  background: rgba(255,255,255,0.05);
+  padding: 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: "Courier New", monospace;
+}
